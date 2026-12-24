@@ -1,0 +1,73 @@
+name: Auto-label new issues
+
+on:
+  issues:
+    types: [opened]
+
+jobs:
+  label:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/labeler@v4
+        with:
+          repo-token: ${{ secrets.GITHUB_TOKEN }}
+```[cite: 9]
+
+**File 2:** `.github/workflows/auto-close-issue.yml` *(Tự động đóng issue khi PR được merge)*
+```yaml
+name: Auto-close linked issues on PR merge
+
+on:
+  pull_request:
+    types: [closed]
+
+jobs:
+  close-issues:
+    if: github.event.pull_request.merged == true
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/github-script@v6
+        with:
+          script: |
+            const pr = context.payload.pull_request;
+            const body = pr.body || '';
+            const regex = /(?:close|closes|closed|fix|fixes|fixed|resolve|resolves|resolved)\s+#(\d+)/gi;
+            let match;
+            while ((match = regex.exec(body)) !== null) {
+              const issueNumber = parseInt(match[1]);
+              await github.rest.issues.update({
+                owner: context.repo.owner,
+                repo: context.repo.repo,
+                issue_number: issueNumber,
+                state: 'closed'
+              });
+            }
+```[cite: 10]
+
+**File 3:** `.github/workflows/check-traceability.yml` *(Kiểm tra UC không liên kết FEAT hàng tuần)*
+```yaml
+name: Check Traceability
+
+on:
+  schedule:
+    - cron: '0 9 * * 1' # 9h sáng thứ Hai hàng tuần
+  workflow_dispatch:    # Cho phép chạy thủ công
+
+jobs:
+  check-gaps:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v3
+      - name: Find orphan UC
+        run: |
+          echo "=== UC không liên kết FEAT ==="
+          gh issue list --label "use-case" \
+            --json number,title,body \
+            --jq '.[] | select(.body | test("FEAT ID:") | not) | "UC #\(.number): \(.title)"'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+```[cite: 11]
+
+---
+
+Tạo xong 3 file này là xong **Bước 7**. Nhắn mình khi xong để qua **Bước 8 (Tạo Wiki Traceability Matrix & cập nhật Task List liên kết)** và hoàn thiện nốt danh sách 8+ issues nhé!
